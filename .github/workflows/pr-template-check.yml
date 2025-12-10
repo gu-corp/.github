@@ -1,0 +1,68 @@
+name: PR Template Check
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize]
+
+jobs:
+  check-template:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR body follows template
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.pull_request.body || '';
+
+            const requiredSections = [
+              { name: 'Summary', pattern: /## Summary/i },
+              { name: 'Type of Change', pattern: /## Type of Change/i },
+              { name: 'Testing', pattern: /## Testing/i },
+              { name: 'Checklist', pattern: /## Checklist/i }
+            ];
+
+            const missingRequired = requiredSections.filter(s => !s.pattern.test(body));
+
+            // Check if at least one type is checked
+            const typeChecked = /- \[x\] (🐛|✨|💥|📝|🔧|🧪)/i.test(body);
+
+            // Check if at least one testing method is checked
+            const testingChecked = /## Testing[\s\S]*?- \[x\]/i.test(body);
+
+            // Check if at least one checklist item is checked
+            const checklistChecked = /## Checklist[\s\S]*?- \[x\]/i.test(body);
+
+            const errors = [];
+
+            if (missingRequired.length > 0) {
+              errors.push(`Missing required sections: ${missingRequired.map(s => s.name).join(', ')}`);
+            }
+
+            if (!typeChecked) {
+              errors.push('Please select at least one "Type of Change"');
+            }
+
+            if (!testingChecked) {
+              errors.push('Please select at least one testing method');
+            }
+
+            if (!checklistChecked) {
+              errors.push('Please check at least one checklist item');
+            }
+
+            if (errors.length > 0) {
+              const message = [
+                '## ❌ PR Template Check Failed',
+                '',
+                'Please ensure your PR follows the template:',
+                '',
+                ...errors.map(e => `- ${e}`),
+                '',
+                '---',
+                '*This check ensures PRs have proper documentation for review.*'
+              ].join('\n');
+
+              core.setFailed(message);
+            } else {
+              console.log('✅ PR template check passed');
+            }
